@@ -1,98 +1,133 @@
-# Projekt z przedmiotu Systemy Operacyjne (2026/2027)
+# 💻 Projekt: Systemy Operacyjne (2026/2027)
 ## Temat 6 – Serwis komputerów
 
-**Autor:** Dawid Szewczyk  
-**Numer albumu:** 158239  
-**Grupa laboratoryjna:**  5
-**Repozytorium GitHub:** [\[https://github.com/InDaviX/Projekt-z-Systemow-Operacyjnych\]](https://github.com/InDaviX/Projekt-z-Systemow-Operacyjnych)
+| Pole | Informacja |
+| :--- | :--- |
+| **Autor** | Dawid Szewczyk |
+| **Nr albumu** | 158239 |
+| **Grupa laboratoryjna** | 5 |
+| **Repozytorium GitHub** | [InDaviX/Projekt-z-Systemow-Operacyjnych](https://github.com/InDaviX/Projekt-z-Systemow-Operacyjnych) |
 
 ---
 
-## 1. Opis zadania i założenia projektu
+## 1. Opis zadania i założenia
 
-Symulacja przedstawia działanie serwisu komputerowego w Krakowie, czynnego w godzinach od $T_p$ do $T_k$. Rozwiązanie zostanie zaimplementowane w języku C/C++ z przeznaczeniem do kompilacji i uruchomienia na serwerze `torus.uck.pk.edu.pl`. Architektura programu ma charakter rozproszony (zdecentralizowany) – poszczególne role realizowane są jako niezależne procesy tworzone za pomocą funkcji `fork()` i `exec()`, komunikujące się i synchronizujące za pomocą systemowych mechanizmów IPC bez stosowania aktywnego czekania (*busy waiting*).
+Projekt to symulacja serwisu komputerowego w Krakowie, czynnego w godzinach od $T_p$ do $T_k$. Program powstanie w języku C/C++ z myślą o kompilacji i uruchomieniu na serwerze `torus.uck.pk.edu.pl`. Całość ma działać wieloprocesowo (osobne programy odpalane przez `fork()` i `exec()`), bez scentralizowanego sterowania i bez aktywnego czekania (*busy waiting*).
 
 ### 1.1. Obsługiwane marki i stanowiska naprawcze
-* Serwis przyjmuje wyłącznie komputery marek: **A, E, I, O, U** oraz warunkowo **Y** (spośród 26 marek A–Z; pozostałe marki są odrzucane).
-* Komputery marki **Y** przyjmowane są wyłącznie pod warunkiem, że w kolejce do naprawy nie oczekuje aktualnie żaden komputer marki **U**.
-* W serwisie działają 4 wyspecjalizowane stanowiska naprawcze (obsługiwane przez procesy techników IT):
-  * **Stanowisko 1:** marki A, E
-  * **Stanowisko 2:** marka I
-  * **Stanowisko 3:** marka O
-  * **Stanowisko 4:** marki U, Y
 
-### 1.2. Zasady przyjmowania i obsługi klientów
-* Procesy klientów pojawiają się w losowych momentach czasu (również poza godzinami otwarcia).
-* **Oczekiwanie poza godzinami pracy:** klient przybyły przed otwarciem może pozostać w kolejce wyłącznie wtedy, gdy czas do otwarcia jest krótszy niż $T_1$ lub zgłasza jedną z **3 zdefiniowanych usterek krytycznych**:
-  1. Awaria płyty głównej / całkowity brak zasilania (zwarcie w układzie zasilania).
-  2. Uszkodzenie dysku systemowego z koniecznością pilnego odzyskiwania danych.
-  3. Krytyczne przegrzewanie się procesora / awaria układu chłodzenia uniemożliwiająca uruchomienie systemu.
-* **Limit roboczogodzin:** na dany dzień przewidziano z góry określoną pulę roboczogodzin dla stanowisk 1–4. Po jej wyczerpaniu nowe komputery nie są przyjmowane.
-* **Wycena i cennik:** pracownik serwisu ustala szacowany czas naprawy (zależny od marki i zakresu prac) oraz koszt na podstawie cennika zawierającego **co najmniej 20 usług serwisowych** (np. diagnostyka, wymiana matrycy, wymiana dysku, czyszczenie układu chłodzenia, wymiana baterii, naprawa gniazda zasilania, reinstalacja systemu, odzyskiwanie danych, wymiana klawiatury, wymiana pamięci RAM itd.).
-* **Akceptacja warunków:** ok. 5% klientów nie akceptuje wyceny/czasu i rezygnuje z naprawy.
-* **Dodatkowe usterki w trakcie diagnostyki:** w ok. 20% przypadków technik IT wykrywa dodatkowe usterki i zgłasza je pracownikowi serwisu, który konsultuje rozszerzenie naprawy z klientem. Ok. 25% klientów odrzuca rozszerzenie zakresu prac. Akceptacja może wydłużyć czas naprawy.
-* **Odbiór i płatność:** po zakończeniu naprawy technik IT przekazuje formularz wykonanych prac do pracownika serwisu, który wylicza ostateczną kwotę i powiadamia klienta. Klient opłaca usługę w kasie, odbiera sprzęt od pracownika serwisu i opuszcza serwis.
+Serwis obsługuje tylko komputery marek **A, E, I, O, U** oraz warunkowo **Y** (spośród wszystkich 26 marek A–Z — pozostałe są odsyłane).
+
+> [!IMPORTANT]
+> Komputery marki **Y** można przyjąć do naprawy tylko wtedy, gdy w kolejce nie czeka aktualnie żaden komputer marki **U**.
+
+| Stanowisko | Obsługiwane marki | Uwagi |
+| :---: | :---: | :--- |
+| **Stanowisko 1** | `A`, `E` | Naprawa przez technika IT |
+| **Stanowisko 2** | `I` | Naprawa przez technika IT |
+| **Stanowisko 3** | `O` | Naprawa przez technika IT |
+| **Stanowisko 4** | `U`, `Y` | Marka `Y` tylko przy braku `U` w kolejce |
+
+---
+
+### 1.2. Zasady obsługi klientów
+
+* **Pojawianie się klientów:** klienci z komputerami (losowa marka A–Z) przychodzą o losowych porach — również poza godzinami otwarcia serwisu.
+* **Czekanie przed otwarciem:** jeśli ktoś przyjdzie przed godziną $T_p$, może zostać w kolejce tylko wtedy, gdy do otwarcia zostało mniej niż $T_1$ **albo** zgłasza jedną z **3 usterek krytycznych**:
+  1. Brak zasilania / zwarcie na płycie głównej.
+  2. Awaria dysku systemowego z pilnym odzyskiwaniem danych.
+  3. Krytyczne przegrzewanie procesora (uszkodzone chłodzenie uniemożliwiające start systemu).
+* **Limit roboczogodzin:** na dany dzień jest ustalona pula roboczogodzin dla stanowisk 1–4. Jak się skończy, nowe komputery nie są już przyjmowane.
+* **Wycena i cennik:** pracownik serwisu ocenia szacowany czas naprawy (zależny od marki i zakresu) oraz koszt na podstawie cennika (min. **20 usług**, np. diagnostyka, wymiana matrycy, dysku, baterii, klawiatury, RAM-u, czyszczenie chłodzenia, naprawa gniazda zasilania, reinstalacja systemu, odzyskiwanie danych itd.).
+* **Rezygnacja:** ok. **5%** klientów nie akceptuje wyceny albo czasu naprawy i wychodzi.
+* **Dodatkowe usterki:** w ok. **20%** przypadków technik IT znajduje w trakcie diagnostyki kolejne usterki. Przekazuje to pracownikowi serwisu, a ten dopytuje klienta, czy dopisujemy to do naprawy. Ok. **25%** klientów odmawia. Zgoda może (ale nie musi) wydłużyć czas naprawy.
+* **Odbiór i płatność:** po naprawie technik IT oddaje formularz z wykonanymi pracami do pracownika serwisu. Ten wylicza ostateczną kwotę i informuje klienta. Klient płaci w kasie, odbiera sprzęt od pracownika i wychodzi.
+
+---
 
 ### 1.3. Stanowiska obsługi klientów
-* W serwisie funkcjonują 2 stanowiska obsługi klientów (minimum 1 jest zawsze czynne).
-* Klienci wybierają kolejkę zgodnie z zasadą najkrótszej kolejki.
-* Gdy liczba oczekujących klientów przekracza $K_1$ (gdzie $K_1 \ge 4$), uruchamiane jest drugie stanowisko obsługi.
-* Drugie stanowisko zamyka się, gdy łączna liczba oczekujących klientów jest mniejsza lub równa 4 – zamykane jest stanowisko z krótszą kolejką, przy czym musi ono najpierw obsłużyć klientów już w niej stojących.
 
-### 1.4. Sygnały sterujące (Kierownik serwisu)
-* **Sygnał 1 (do wybranego technika IT):** zamknięcie wskazanego stanowiska naprawczego. Jeśli trwa naprawa, technik kończy bieżący komputer według ustalonego zakresu i zamyka stanowisko; oczekujące zlecenia są w miarę możliwości przekierowywane (w przypadku braku innego kompatybilnego stanowiska – zwracane/anulowane z odpowiednim wpisem w logach).
-* **Sygnał 2 (do wybranego technika IT):** skrócenie czasu naprawy na danym stanowisku o 50%. Działa wyłącznie w trybie normalnym; ponowne wysłanie sygnału dla już przyspieszonego procesu jest ignorowane.
-* **Sygnał 3 (do wybranego technika IT):** przywrócenie pierwotnego czasu naprawy. Akceptowany wyłącznie wtedy, gdy stanowisko otrzymało wcześniej Sygnał 2.
-* **Sygnał 4 (pożar):** natychmiastowe zamknięcie całego serwisu – wszyscy technicy IT, obsługa klientów, kasjer oraz klienci przerywają pracę i opuszczają serwis, a system zwalnia zasoby.
+* W serwisie są **2 stanowiska obsługi** — zawsze działa co najmniej jedno.
+* Klienci ustawiają się tam, gdzie jest krótsza kolejka.
+* 🟢 **Otwarcie 2. stanowiska:** gdy w kolejce stoi więcej niż $K_1$ osób ($K_1 \ge 4$).
+* 🔴 **Zamknięcie 2. stanowiska:** gdy łączna liczba klientów w kolejkach spadnie do $\le 4$. Zamyka się stanowisko z krótszą kolejką, ale najpierw musi obsłużyć osoby, które już przy nim stoją.
 
 ---
 
-## 2. Planowana architektura i mechanizmy systemowe
+### 1.4. Polecenia kierownika (sygnały)
 
-* **Procesy:** oddzielne programy uruchamiane przez `fork()` i `exec()`: `kierownik`, `pracownik_serwisu`, `technik_it`, `kasjer`, `klient` (z kontrolowanym odbieraniem procesów potomnych przez `wait()`/`waitpid()` w celu uniknięcia procesów zombie).
-* **Mechanizmy komunikacji międzyprocesowej (IPC):**
-  * **Kolejki komunikatów (System V – `msgget`, `msgsnd`, `msgrcv`, `msgctl`):** przekazywanie zgłoszeń klientów, zapytań o dodatkowe usterki, formularzy po naprawie i potwierdzeń płatności (z wykorzystaniem pola `mtype` do adresowania konkretnych stanowisk/PID-ów).
-  * **Pamięć dzielona (System V – `shmget`, `shmat`, `shmdt`, `shmctl`):** przechowywanie stanu serwisu (liczba klientów w kolejkach, status stanowisk obsługi i napraw, dostępna pula roboczogodzin, liczba komputerów marki U w kolejce).
-* **Synchronizacja:** zestawy semaforów (System V – `semget`, `semop`, `semctl`) chroniące sekcje krytyczne w pamięci dzielonej i synchronizujące dostęp do stanowisk bez aktywnego czekania.
-* **Obsługa sygnałów:** `sigaction()` oraz `kill()` do realizacji 4 poleceń kierownika oraz bezpiecznej obsługi przerwań funkcji systemowych (`EINTR`).
-* **Obsługa błędów, uprawnienia i logowanie:** sprawdzanie zwracanych wartości wszystkich wywołań systemowych z użyciem `perror()` i `errno`, minimalne prawa dostępu (np. `0600`) dla struktur IPC, automatyczne usuwanie wszystkich struktur IPC po zakończeniu symulacji, zapis pełnego raportu (logów) do pliku tekstowego oraz walidacja parametrów wejściowych użytkownika (w tym limitu procesów).
+| Sygnał | Odbiorca | Działanie |
+| :---: | :---: | :--- |
+| 🟡 **Sygnał 1** | Wybrany technik IT | Zamyka wskazane stanowisko. Jeśli trwa naprawa, technik kończy obecny komputer i dopiero zamyka stanowisko. Czekające zlecenia trafiają na inne stanowisko (jeśli jest taka możliwość). |
+| 🔵 **Sygnał 2** | Wybrany technik IT | Przyspiesza czas naprawy na stanowisku o **50%**. Działa tylko w trybie normalnym — kolejne wysłanie jest ignorowane. |
+| 🟢 **Sygnał 3** | Wybrany technik IT | Przywraca normalny czas naprawy. Działa tylko wtedy, gdy proces wcześniej dostał Sygnał 2. |
+| 🔴 **Sygnał 4** | Cały serwis *(pożar)* | Natychmiastowe zamknięcie serwisu — technicy, obsługa, kasa i klienci przerywają wszystko i wychodzą. |
 
 ---
 
-## 3. Opis testów
+## 2. Planowana struktura programu i mechanizmy systemowe
 
-Testy mają na celu weryfikację poprawności zaimplementowanych mechanizmów komunikacji międzyprocesowej (IPC), synchronizacji, obsługi sygnałów oraz odporności symulacji na przeciążenia i sytuacje brzegowe (brak zakleszczeń, wyścigów i wycieków zasobów).
+* **Procesy:** osobne programy uruchamiane przez `fork()` i `exec()`:
+  `kierownik`, `pracownik_serwisu`, `technik_it`, `kasjer`, `klient` (z odbieraniem procesów potomnych przez `wait()` / `waitpid()`, żeby nie zostawiać procesów zombie).
+* **Sygnały:** `sigaction()` i `kill()` do obsługi 4 poleceń kierownika.
+* **Komunikacja i synchronizacja (planowane mechanizmy IPC):**
+  * **Pamięć dzielona** – wspólny stan serwisu (liczba osób w kolejkach, otwarte stanowiska, pozostałe roboczogodziny, liczba komputerów marki U w kolejce).
+  * **Kolejki komunikatów** – wymiana zgłoszeń, wycen, pytań o dodatkowe usterki, formularzy po naprawie i potwierdzeń z kasy.
+  * **Semafory** – synchronizacja dostępu do współdzielonych danych i stanowisk bez *busy waiting*.
+* **Wymagania techniczne:**
+  * sprawdzanie błędów funkcji systemowych przez `perror()` i `errno`,
+  * walidacja danych podawanych przez użytkownika (np. limit procesów),
+  * minimalne prawa dostępu do tworzonych struktur IPC i ich usuwanie przy zamykaniu programu,
+  * zapis logów z przebiegu symulacji do pliku tekstowego.
 
-### Test 1: Przeciążenie kolejki obsługi i dynamiczne skalowanie stanowisk (IPC + semafory)
-* **Cel:** Sprawdzenie stabilności kolejki komunikatów oraz mechanizmów synchronizacji przy gwałtownym napływie procesów klientów, a także poprawności otwierania i zamykania 2. stanowiska obsługi.
-* **Przebieg:** Wygenerowanie dużej fali procesów klientów (np. 100–300 procesów w bardzo krótkim odstępie czasu) przekraczającej próg $K_1 \ge 4$, a następnie wstrzymanie napływu nowych klientów, aż kolejka spadnie do $\le 4$.
-* **Oczekiwany rezultat:** Drugie stanowisko obsługi otwiera się natychmiast po przekroczeniu $K_1$. Klienci rozkładają się równomiernie wg zasady najkrótszej kolejki. Przy spadku łącznej liczby klientów do $\le 4$ zamyka się stanowisko z krótszą kolejką dopiero po obsłużeniu wszystkich już oczekujących w niej procesów. Brak zakleszczeń (*deadlock*), utraconych komunikatów i przekroczenia limitu procesów.
+---
 
-### Test 2: Warunkowe kolejkowanie marek U i Y na stanowisku 4 (synchronizacja i brak *busy waiting*)
-* **Cel:** Weryfikacja poprawności arbitrażu dostępu do stanowiska 4 oraz eliminacji warunków wyścigu (*race condition*) przy sprawdzaniu obecności komputerów marki U.
-* **Przebieg:** Jednoczesne uruchomienie kilkudziesięciu procesów klientów z komputerami marek U, Y oraz nieobsługiwanych (np. B, Z). Część klientów z marką Y przybywa w trakcie, gdy w kolejce czekają komputery marki U, a część po opróżnieniu kolejki z marki U.
-* **Oczekiwany rezultat:** Marki spoza zbioru `{A, E, I, O, U, Y}` są natychmiast odrzucane. Żaden komputer marki Y nie zostaje przyjęty na stanowisko 4, dopóki w kolejce znajduje się choć jeden komputer marki U. Po rozładowaniu kolejki U komputery Y są poprawnie obsługiwane. Procesy oczekujące usypiają na semaforach/kolejkach bez aktywnego czekania.
+## 3. Planowane testy
 
-### Test 3: Asynchroniczna komunikacja zwrotna przy wykryciu dodatkowych usterek (odporność na zakleszczenie)
-* **Cel:** Sprawdzenie, czy równoczesna dwukierunkowa komunikacja na linii `Technik IT <-> Pracownik serwisu <-> Klient` nie powoduje blokady kanału IPC (np. zakleszczenia kolejki komunikatów przy pełnym buforze lub oczekiwania na odpowiedź).
-* **Przebieg:** Tymczasowe zwiększenie prawdopodobieństwa wykrycia dodatkowych usterek (np. do 100%) przy jednoczesnym pełnym obłożeniu wszystkich 4 stanowisk naprawczych i ciągłym napływie nowych klientów do stanowisk obsługi.
-* **Oczekiwany rezultat:** Zgłoszenia dodatkowych usterek od techników są na bieżąco przekazywane do właściwych klientów (adresowanie po PID), klienci odsyłają decyzję (akceptacja/odmowa), a naprawy są kontynuowane lub kończone zgodnie z wyborem bez zablokowania obsługi nowych klientów.
+Testy nie dotyczą sprawdzania poprawności wpisywanych danych przez użytkownika, tylko działania komunikacji między procesami, synchronizacji, sygnałów oraz zachowania programu pod dużym obciążeniem (czy nic się nie blokuje, nie zakleszcza i nie zostawia śmieci w systemie).
 
-### Test 4: Obsługa sygnałów sterujących stanowiskami (`sygnał1`, `sygnał2`, `sygnał3`) i błędnych sekwencji
-* **Cel:** Weryfikacja poprawności obsługi sygnałów (`sigaction`), ochrony wywołań systemowych przed przerwaniem `EINTR` oraz przestrzegania maszyny stanów stanowiska naprawczego.
-* **Przebieg:**
-  1. Wysłanie `sygnał3` (powrót do normy) do technika pracującego w trybie normalnym.
-  2. Dwukrotne wysłanie `sygnał2` (przyspieszenie o 50%) do tego samego technika.
-  3. Wysłanie `sygnał3` po uprzednim przyspieszeniu.
-  4. Wysłanie `sygnał1` (zamknięcie stanowiska) w momencie, gdy technik jest w połowie naprawy, a w kolejce czekają kolejne zlecenia.
-* **Oczekiwany rezultat:** Krok 1 zostaje zignorowany; w kroku 2 drugie przyspieszenie zostaje zignorowane (czas skraca się tylko raz o 50%); krok 3 przywraca normalny czas; w kroku 4 technik kończy bieżącą naprawę i dopiero potem zamyka stanowisko, a wszystkie operacje zapisują się w logach bez błędów `EINTR`.
+---
 
-### Test 5: Ewakuacja awaryjna (`sygnał4` – pożar) i weryfikacja sprzątania zasobów IPC
-* **Cel:** Sprawdzenie natychmiastowego, kontrolowanego przerwania symulacji w szczytowym momencie obciążenia oraz weryfikacja braku procesów zombie i wycieków zasobów systemowych.
-* **Przebieg:** Wysłanie `sygnał4` przez proces kierownika w momencie, gdy działają wszystkie stanowiska naprawcze, otwarte są oba stanowiska obsługi, a klienci czekają w kolejkach i przy kasie. Po zakończeniu programu sprawdzenie stanu systemu poleceniami `ipcs` oraz `ps`.
-* **Oczekiwany rezultat:** Wszystkie procesy (`technik_it`, `pracownik_serwisu`, `kasjer`, `klient`) natychmiast przerywają pracę i kończą działanie. Proces macierzysty odbiera kody zakończenia wszystkich dzieci (brak procesów w stanie `Z` – zombie). Polecenie `ipcs` potwierdza usunięcie wszystkich kolejek komunikatów, semaforów i segmentów pamięci dzielonej.
+### 🧪 Test 1: Przeciążenie kolejki i otwieranie/zamykanie 2. stanowiska obsługi
+* **Cel:** sprawdzenie, czy komunikacja i synchronizacja wytrzymują nagły napływ dużej liczby procesów klientów oraz czy 2. stanowisko poprawnie się otwiera i zamyka.
+* **Jak testujemy:** uruchamiamy naraz dużą falę klientów (np. 100–200 procesów w krótkim czasie), żeby przekroczyć próg $K_1 \ge 4$, a potem zatrzymujemy generowanie nowych, aż kolejka zejdzie do $\le 4$.
+* **Oczekiwany wynik:** drugie stanowisko otwiera się od razu po przekroczeniu $K_1$, a po spadku do $\le 4$ zamyka się to z krótszą kolejką (dopiero po obsłużeniu stojących już przy nim klientów). Nic się nie wiesza, nie gubią się komunikaty i nie przekraczamy limitu procesów.
 
-### Test 6: Atomowość limitu roboczogodzin oraz obsługa klientów poza godzinami pracy
-* **Cel:** Sprawdzenie poprawności synchronizacji modyfikacji wspólnego licznika roboczogodzin w pamięci dzielonej oraz logiki kolejkowania przed godziną $T_p$.
-* **Przebieg:** Uruchomienie symulacji z niskim limitem roboczogodzin (np. wystarczającym na 3–4 naprawy) i jednoczesne wysłanie kilkunastu klientów przed otwarciem serwisu (część z usterkami krytycznymi, część bez, w czasie $> T_1$ i $< T_1$ przed $T_p$).
-* **Oczekiwany rezultat:** Przed otwarciem w kolejce pozostają wyłącznie klienci z usterką krytyczną lub przybyli w oknie $< T_1$. Po otwarciu serwisu oba stanowiska obsługi równolegle przydzielają naprawy, ale łączny czas przyjętych zleceń nigdy nie przekracza dziennego limitu roboczogodzin (brak przekroczenia limitu wskutek wyścigu między stanowiskami). Klienci po wyczerpaniu limitu są odsyłani.
+---
+
+### 🧪 Test 2: Kolejka dla marek `U` i `Y` na stanowisku 4
+* **Cel:** sprawdzenie synchronizacji na stanowisku 4 oraz poprawnego odrzucania nieobsługiwanych marek.
+* **Jak testujemy:** puszczamy jednocześnie kilkudziesięciu klientów z markami `U`, `Y` oraz nieobsługiwanymi (np. `B`, `Z`). Część klientów z `Y` pojawia się, gdy `U` stoją jeszcze w kolejce, a część dopiero po ich obsłużeniu.
+* **Oczekiwany wynik:** marki spoza `{A, E, I, O, U, Y}` są od razu odsyłane. Żaden komputer `Y` nie wchodzi na stanowisko 4, dopóki w kolejce jest jakikolwiek `U`. Po obsłużeniu `U` komputery `Y` normalnie przechodzą do naprawy, a procesy nie marnują CPU na *busy waiting*.
+
+---
+
+### 🧪 Test 3: Dodatkowe usterki pod dużym obciążeniem (brak zakleszczenia)
+* **Cel:** sprawdzenie, czy dwukierunkowa komunikacja `Technik IT <-> Pracownik serwisu <-> Klient` nie powoduje zakleszczenia (*deadlock*) przy pełnym obłożeniu serwisu.
+* **Jak testujemy:** na czas testu podnosimy szansę na wykrycie dodatkowej usterki (np. do 100%) przy zajętych wszystkich 4 stanowiskach i stałym napływie nowych klientów.
+* **Oczekiwany wynik:** pytania o dodatkowe naprawy trafiają do właściwych klientów (po PID), odpowiedzi wracają do techników, a obsługa nowych osób nie zostaje zablokowana.
+
+---
+
+### 🧪 Test 4: Sygnały kierownika (`Sygnał 1`, `2`, `3`) i błędna kolejność
+* **Cel:** sprawdzenie obsługi sygnałów przez `sigaction()` i pilnowania aktualnego stanu stanowiska.
+* **Jak testujemy:**
+  1. Wysyłamy `Sygnał 3` (powrót do normy) do technika pracującego normalnie.
+  2. Wysyłamy dwa razy pod rząd `Sygnał 2` (przyspieszenie o 50%) do tego samego technika.
+  3. Wysyłamy `Sygnał 3` po przyspieszeniu.
+  4. Wysyłamy `Sygnał 1` (zamknięcie stanowiska) w trakcie trwającej naprawy, gdy w kolejce czekają kolejne komputery.
+* **Oczekiwany wynik:** krok 1 i drugie przyspieszenie w kroku 2 są ignorowane; krok 3 przywraca zwykły czas; w kroku 4 technik kończy bieżący komputer i dopiero zamyka stanowisko.
+
+---
+
+### 🧪 Test 5: Pożar (`Sygnał 4`) i sprzątanie zasobów systemu
+* **Cel:** sprawdzenie natychmiastowego zakończenia całej symulacji oraz tego, czy po programie nie zostają procesy zombie ani nieusunięte struktury IPC.
+* **Jak testujemy:** w momencie pełnego ruchu (wszystkie stanowiska zajęte, kolejki pełne) kierownik wysyła `Sygnał 4`. Po zamknięciu programu sprawdzamy system poleceniami `ps` i `ipcs`.
+* **Oczekiwany wynik:** wszystkie procesy natychmiast przerywają pracę i się kończą. W `ps` nie ma żadnych procesów zombie, a `ipcs` pokazuje, że wszystkie kolejki, semafory i pamięć dzielona zostały usunięte.
+
+---
+
+### 🧪 Test 6: Limit roboczogodzin i kolejka przed otwarciem ($T_p$)
+* **Cel:** sprawdzenie synchronizacji wspólnego licznika roboczogodzin przy dwóch działających stanowiskach obsługi oraz zasad czekania przed otwarciem.
+* **Jak testujemy:** ustawiamy niski limit roboczogodzin (na ok. 3–4 naprawy) i wysyłamy kilkunastu klientów przed godziną $T_p$ (część z usterką krytyczną, część bez, w czasie krótszym i dłuższym niż $T_1$).
+* **Oczekiwany wynik:** przed otwarciem czekają tylko klienci z usterką krytyczną lub czasem $< T_1$. Po otwarciu oba stanowiska równolegle przyjmują zlecenia, ale suma roboczogodzin nigdy nie przekracza ustalonego limitu, a reszta klientów jest odsyłana.
